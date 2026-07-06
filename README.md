@@ -67,7 +67,7 @@ Optional secret for reusing an existing Gemini store across scheduled runs:
 GEMINI_FILE_SEARCH_STORE_NAME
 ```
 
-Daily job logs: replace this with the latest successful GitHub Actions run URL after enabling the workflow.
+Daily job logs: https://github.com/TuananhDo0308/support-chat-rag/actions/runs/28801757316
 
 ## Screenshot
 
