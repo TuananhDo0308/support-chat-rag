@@ -1,0 +1,11 @@
+.git
+.env
+.gemini_config.json
+article_hashes.json
+optisigns_articles/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+OptiSigns Take-Home Test.pdf

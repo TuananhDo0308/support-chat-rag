@@ -1,70 +1,76 @@
-# Getting Started with Create React App
+# OptiBot Mini-Clone
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Scrapes OptiSigns Help Center articles into Markdown, uploads them to Google Gemini File Search via API, and runs a daily delta refresh job.
 
-## Available Scripts
+## Setup
 
-In the project directory, you can run:
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.sample .env
+```
 
-### `npm start`
+Fill `.env`:
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```env
+GEMINI_API_KEY=your-google-api-key
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_EMBEDDING_MODEL=models/gemini-embedding-2
+ARTICLE_LIMIT=30
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+`API_KEY=...` is also supported for the Docker deliverable.
 
-### `npm test`
+## Run Locally
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+python scraper.py
+python upload_to_vectorstore.py
+python main.py
+```
 
-### `npm run build`
+`scraper.py` pulls Zendesk Help Center articles through the Zendesk API, converts article bodies to clean Markdown, saves slug-based `.md` files, and stores hashes in `article_hashes.json`. `ARTICLE_LIMIT=30` satisfies the take-home requirement and keeps the first Docker run quick; set a higher value to ingest more.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+`upload_to_vectorstore.py` creates a Gemini File Search store, uploads Markdown files through the API, logs uploaded file count and estimated chunk count, saves `.gemini_config.json`, then asks: "How do I add a YouTube video?"
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Chunking strategy: Gemini File Search uses whitespace chunks of up to 512 tokens with 64-token overlap. This keeps support-article chunks small enough for precise retrieval while preserving context across step-by-step instructions.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Docker
 
-### `npm run eject`
+```bash
+docker buildx build --load -t optibot:latest .
+docker run --rm -e API_KEY=your-google-api-key optibot:latest
+```
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Or with `.env`:
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+```bash
+docker run --rm --env-file .env optibot:latest
+```
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+`main.py` runs once and exits: re-scrape, detect added/updated/skipped by hash, create Gemini File Search store on first run if needed, and upload only changed files after that.
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+## Daily Job
 
-## Learn More
+Daily cron is configured in `.github/workflows/daily-job.yml` at `0 7 * * *`.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+Required GitHub secret:
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+```text
+GEMINI_API_KEY
+```
 
-### Code Splitting
+Optional secret for reusing an existing Gemini store across scheduled runs:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+```text
+GEMINI_FILE_SEARCH_STORE_NAME
+```
 
-### Analyzing the Bundle Size
+Daily job logs: replace this with the latest successful GitHub Actions run URL after enabling the workflow.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+## Screenshot
 
-### Making a Progressive Web App
+Sanity-check answer to "How do I add a YouTube video?" with a cited `Article URL`:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+![OptiBot YouTube answer](screenshots/youtube-answer.png)
